@@ -17,11 +17,14 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <vexelray-framework.version>0.2.1-SNAPSHOT</vexelray-framework.version>
+        <!-- The stack this is built against, as one version: vexelray-bom's, imported below, which fixes the version
+             of every library in the stack, so no stack dependency in this build names one. Moving to a newer stack is
+             this line. -->
+        <vexelray-bom.version>0.2.1-SNAPSHOT</vexelray-bom.version>
+        <!-- A BOM manages dependencies and not plugins, so the stack's two build plugins keep a version of their own:
+             vexelray-gui's icons plugin and vexelray-build's (both below). -->
         <vexelray-gui.version>0.2.1-SNAPSHOT</vexelray-gui.version>
-        <vexelray.version>0.2.1-SNAPSHOT</vexelray.version>
-        <tactroller.version>1.4-SNAPSHOT</tactroller.version>
-        <vexelray-codec.version>0.2.1-SNAPSHOT</vexelray-codec.version>
+        <vexelray-build.version>0.2.1-SNAPSHOT</vexelray-build.version>
         <junit.version>5.11.4</junit.version>
 
         <app.mainClass>dev.vexelray.demo.calculator.Calculator</app.mainClass>
@@ -43,6 +46,21 @@
         <app.jvmArgs></app.jvmArgs>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- The stack's versions (vexelray-framework's vexelray-bom). Each library also carries its own
+                 native-image metadata and flags, so a native build inherits what the libraries it depends on need,
+                 and this project writes none of it. -->
+            <dependency>
+                <groupId>dev.vexelray.framework</groupId>
+                <artifactId>vexelray-bom</artifactId>
+                <version>${vexelray-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <!-- The application framework: the edge this project would otherwise write for itself. Its -shell
              module brings vexelray-gui-core, -krono, -widget and tactroller with it, and owns the input
@@ -50,7 +68,6 @@
         <dependency>
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-shell</artifactId>
-            <version>${vexelray-framework.version}</version>
         </dependency>
         <!-- The automation sockets, remote control and diagnostics, as a framework component: in every build, the
              release one too, off until the launch or the title bar's plug switches one on, and the plug's lamps
@@ -58,47 +75,40 @@
         <dependency>
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-automation</artifactId>
-            <version>${vexelray-framework.version}</version>
         </dependency>
         <!-- The widget shelf, and the framework core and draw modules behind it. Reached through -shell as
              well; named here because this project's own Ui builds against it directly. -->
         <dependency>
             <groupId>dev.vexelray.gui</groupId>
             <artifactId>vexelray-gui-widget</artifactId>
-            <version>${vexelray-gui.version}</version>
         </dependency>
         <!-- Math layout: a tape answer is typeset as an expression, fractions stacked and powers raised. -->
         <dependency>
             <groupId>dev.vexelray.gui</groupId>
             <artifactId>vexelray-gui-typeset</artifactId>
-            <version>${vexelray-gui.version}</version>
         </dependency>
         <!-- The clock. Motion enters at the application edge and nowhere else: -widget declares seams shaped
              out of JDK types and this module satisfies them, so a widget animates without naming Kronometer. -->
         <dependency>
             <groupId>dev.vexelray.gui</groupId>
             <artifactId>vexelray-gui-krono</artifactId>
-            <version>${vexelray-gui.version}</version>
         </dependency>
         <!-- Driving the running app the way a person does: real window, real Vulkan, real frame loop
              (vexelray-gui/docs/reference/automation.md). -->
         <dependency>
             <groupId>dev.vexelray.gui</groupId>
             <artifactId>vexelray-gui-automation</artifactId>
-            <version>${vexelray-gui.version}</version>
         </dependency>
         <!-- Input at the application edge: the tactroller->atchung bridge (brings tactroller-api and
              atchung-core transitively, which is where State and Committer come from). -->
         <dependency>
             <groupId>sibarum.tactroller</groupId>
             <artifactId>tactroller-atchung</artifactId>
-            <version>${tactroller.version}</version>
         </dependency>
         <!-- Standalone OS clipboard; no input-subsystem coupling. -->
         <dependency>
             <groupId>sibarum.tactroller</groupId>
             <artifactId>tactroller-clipboard</artifactId>
-            <version>${tactroller.version}</version>
         </dependency>
         <!-- The title bar's camera records video as well as taking screenshots: found through ServiceLoader, so this
              dependency is all it takes. AV1 into Matroska, through an FFmpeg that holds the AV1 encoders and no
@@ -106,9 +116,9 @@
         <dependency>
             <groupId>dev.vexelray.codec</groupId>
             <artifactId>vexelray-codec-record</artifactId>
-            <version>${vexelray-codec.version}</version>
         </dependency>
-        <!-- The calculator itself; this project only draws it. Sibling checkout, mvn install it first. -->
+        <!-- The calculator itself; this project only draws it. Sibling checkout, mvn install it first. Not a library
+             of the stack, so vexelray-bom does not manage it, and its version is named here. -->
         <dependency>
             <groupId>sibarum.cott</groupId>
             <artifactId>cott-engine</artifactId>
@@ -156,8 +166,11 @@
                         <imageName>${native.imageName}</imageName>
                         <mainClass>${app.mainClass}</mainClass>
                         <buildArgs>
-                            <!-- The FFM flags, the shaders, and the font atlas come from the libraries' own
-                                 META-INF/native-image metadata; only what is this program's is set here. -->
+                            <!-- Only what is this program's is set here: its name, its entry point and how it
+                                 links. The FFM flags (-H:+ForeignAPISupport, shared arenas, native access), the
+                                 downcalls, the shaders, the font atlas and the icon's registration all come from the
+                                 META-INF/native-image of the jars that need them, the processor's included, so a
+                                 library this program depends on brings what it needs and nothing is copied here. -->
                             <buildArg>--no-fallback</buildArg>
                             <!-- WINDOWS needs /ENTRY:mainCRTStartup as well: the linker would otherwise look for
                                  WinMain, and the image's entry is the C main. CONSOLE is the linker's default,
@@ -247,7 +260,7 @@
             <plugin>
                 <groupId>dev.vexelray.build</groupId>
                 <artifactId>vexelray-build-maven-plugin</artifactId>
-                <version>0.2.1-SNAPSHOT</version>
+                <version>${vexelray-build.version}</version>
                 <executions>
                     <execution>
                         <goals>
@@ -265,12 +278,12 @@
                     <release>${maven.compiler.release}</release>
                     <!-- The framework's annotation processor: what its vocabulary calls a compile error is
                          one. Named rather than found, because since JDK 23 javac runs no processor it merely
-                         finds on the class path. -->
+                         finds on the class path. No version: the plugin takes it from vexelray-bom, as the
+                         dependencies do. -->
                     <annotationProcessorPaths>
                         <path>
                             <groupId>dev.vexelray.framework</groupId>
                             <artifactId>vexelray-framework-processor</artifactId>
-                            <version>${vexelray-framework.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
@@ -376,8 +389,8 @@
         </profile>
         <!--
           GraalVM native images; both need a GraalVM JDK (JAVA_HOME) and are profile-gated because native-image
-          takes minutes. Reachability metadata is under src/main/resources/META-INF/native-image/ (a stopgap: it
-          belongs in the backend jars).
+          takes minutes. This program has no reachability metadata of its own: the libraries and the processor bring
+          all of it (README, "A native executable", says when to add some).
 
             mvn -Pnative-release package -DskipTests  ->  target/calculator.exe        what ships and gets signed
             mvn -Pnative package -DskipTests          ->  target/calculator-debug.exe  for ottermate
@@ -505,13 +518,11 @@
                 <dependency>
                     <groupId>dev.vexelray</groupId>
                     <artifactId>vexelray-os-windows</artifactId>
-                    <version>${vexelray.version}</version>
                     <scope>runtime</scope>
                 </dependency>
                 <dependency>
                     <groupId>sibarum.tactroller</groupId>
                     <artifactId>tactroller-windows</artifactId>
-                    <version>${tactroller.version}</version>
                     <scope>runtime</scope>
                 </dependency>
             </dependencies>
@@ -523,13 +534,11 @@
                 <dependency>
                     <groupId>dev.vexelray</groupId>
                     <artifactId>vexelray-os-linux</artifactId>
-                    <version>${vexelray.version}</version>
                     <scope>runtime</scope>
                 </dependency>
                 <dependency>
                     <groupId>sibarum.tactroller</groupId>
                     <artifactId>tactroller-linux</artifactId>
-                    <version>${tactroller.version}</version>
                     <scope>runtime</scope>
                 </dependency>
             </dependencies>
@@ -541,13 +550,11 @@
                 <dependency>
                     <groupId>dev.vexelray</groupId>
                     <artifactId>vexelray-os-macos</artifactId>
-                    <version>${vexelray.version}</version>
                     <scope>runtime</scope>
                 </dependency>
                 <dependency>
                     <groupId>sibarum.tactroller</groupId>
                     <artifactId>tactroller-macos</artifactId>
-                    <version>${tactroller.version}</version>
                     <scope>runtime</scope>
                 </dependency>
             </dependencies>

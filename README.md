@@ -29,6 +29,12 @@ mvn test                                                  # the state model and 
 Everything below is installed locally rather than downloaded, so `mvn install` in each of those projects has to
 have happened at least once. If the build cannot resolve them, that is why.
 
+No stack dependency here names a version. The pom imports `vexelray-bom`, which fixes the version of every library
+in the stack, the ones this project reaches through others included, so the whole stack moves together: to build
+against a newer one, change `vexelray-bom.version`. Only the stack's two build plugins (vexelray-build's and the icons
+plugin) name a version of their own, because a BOM cannot manage a plugin, and so does `cott-engine`, which is not a
+library of the stack.
+
 | what | why it is here |
 | --- | --- |
 | `vexelray-gui-widget` | the widget shelf, and the framework core and draw modules behind it |
@@ -152,9 +158,16 @@ mvn -Pnative package -DskipTests           # target/calculator-debug.exe  for ot
 
 Both carry the automation sockets, off until asked for ([Automation](#automation)). Both profiles link `src/main/rc/calculator.rc`, the executable's icon:
 `calculator.svg`, the suite icon canvas's Calculator primary, rendered to `calculator.ico` by `vex-suite-common`'s
-`tools/Ico.java`; the window, file and light variants are beside it. The reachability metadata under
-`src/main/resources/META-INF/native-image/` is only what is this program's (its `main`, the launcher, the locale
-data); the libraries bring their own.
+`tools/Ico.java`; the window, file and light variants are beside it.
+
+This program has no native-image metadata and no `-H` flags of its own, and needs none. Each library carries what it
+needs in its own jar (`META-INF/native-image/<groupId>/<artifactId>/`): its downcalls, its resources, and the FFM flags
+(`-H:+ForeignAPISupport`, shared arenas, `--enable-native-access`), which native-image merges from every jar on the
+class path. The processor registers the icon. If a native run fails on something the JVM run did not (a
+`Missing...RegistrationError`), run it on a JVM under `-agentlib:native-image-agent=config-output-dir=...`, do the
+thing that failed, and put only the entries that name this program in
+`src/main/resources/META-INF/native-image/dev.vexelray.demo/calculator-vexel-demo/reachability-metadata.json`. An
+entry naming a library belongs in that library's jar; write it up in `docs/framework-notes.md` instead.
 
 ## Logging
 
