@@ -64,10 +64,14 @@ panel was popped out, and now gives the popped-out tree a bus of its own (vexelr
 the lanes, the appearance, and the rule. It does now (see FN-1), so the settings window no longer makes a `Gui` at
 all, and the line that could be copied wrong is gone from this application.
 
-## FN-3 · The atlas font has no `≤` 📋
+## FN-3 · The atlas font has no `≤` 🔬 (fixed upstream)
 
 cott-engine's `Limits` labels contain `≤`, which renders as an empty box. `SettingsWindow.label` spells it as
 `<=`. Same family as the missing ⌫, ⊥, square and chevron glyphs noted elsewhere.
+
+Fixed upstream on 2026-11-16: the standard set draws `≤ ≥ ≠ ∞ → ← ⇒` through the mono face's fallback (vexelray-framework
+`docs/TODO.md`, the theming entry). The `<=` spelling is still here, and the rebuild drops it. `⌫` and the check
+mark still need a third face.
 
 ## FN-4 · Closing the settings window crashed the application 🔬 (fixed upstream)
 
