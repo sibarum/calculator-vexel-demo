@@ -109,15 +109,12 @@ final class Reuse {
         this.tips = tips;
         this.cues = new Cues(gui, CUE);
 
-        Node field = entry.node();
-        gui.mailbox(gui.focusEvents(), e -> {
-            if (e.nodeId() == field.id()) {
-                synchronized (this) {
-                    focused = e.gained();
-                    badges(false);
-                }
+        gui.hear(entry.node(), NodeEvent.FOCUS, e -> {
+            synchronized (this) {
+                focused = e.gained();
+                badges(false);
             }
-        }, 64);
+        });
     }
 
     /**
