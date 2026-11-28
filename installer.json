@@ -3,7 +3,7 @@
   "name": "Calculator",
   "publisher": "sibarum",
   "description": "A small calculator window onto cott-engine.",
-  "version": "0.1.4-SNAPSHOT",
+  "version": "0.2.0-SNAPSHOT",
 
   "repo": "sibarum/vexelray-dist",
   "branch": "main",

@@ -6,7 +6,7 @@
 
     <groupId>dev.vexelray.demo</groupId>
     <artifactId>calculator-vexel-demo</artifactId>
-    <version>0.1.4-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
 
     <name>calculator-vexel-demo</name>
     <description>
