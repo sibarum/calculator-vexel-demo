@@ -6,3 +6,4 @@ capture*.png
 *.iml
 .vscode/
 .claude/
+.ottermate/
