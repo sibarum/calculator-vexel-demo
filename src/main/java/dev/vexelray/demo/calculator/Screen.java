@@ -6,7 +6,7 @@ import dev.vexelray.demo.calculator.Messages.Enter;
 import dev.vexelray.demo.calculator.Messages.Entered;
 import dev.vexelray.demo.calculator.Messages.ModeSet;
 import dev.vexelray.demo.calculator.Messages.SetMode;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.CloseRequested;
 import dev.vexelray.framework.core.Modifiers;
 import dev.vexelray.framework.core.WindowClosed;
@@ -43,7 +43,7 @@ import sibarum.tactroller.api.Modifier;
  * deep limits can take far longer than a frame. When either answers, the {@link Model}'s new document is drawn into
  * both windows here, so every widget write happens on the GUI thread.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class Screen {
 
     private final Gui gui;

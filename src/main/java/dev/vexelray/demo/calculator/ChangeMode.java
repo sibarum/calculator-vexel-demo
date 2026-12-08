@@ -2,7 +2,7 @@ package dev.vexelray.demo.calculator;
 
 import dev.vexelray.demo.calculator.Messages.ModeSet;
 import dev.vexelray.demo.calculator.Messages.SetMode;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 /**
  * A mode changed on the job lane rather than in the frame: it waits for the calculator's lock, which a long

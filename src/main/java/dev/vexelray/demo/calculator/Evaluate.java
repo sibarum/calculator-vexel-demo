@@ -2,7 +2,7 @@ package dev.vexelray.demo.calculator;
 
 import dev.vexelray.demo.calculator.Messages.Enter;
 import dev.vexelray.demo.calculator.Messages.Entered;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 /**
  * A line evaluated on the job lane: cott-engine at the limits the settings allow can take far longer than a frame,
