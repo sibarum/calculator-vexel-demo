@@ -401,11 +401,30 @@ final class PlotExplorer implements AutoCloseable {
     }
 
     void reset() {
-        View v;
-        synchronized (this) {
-            if (entry == null) return;
-            v = home(entry.graph());
+        View v = homeView();
+        if (v != null) {
+            move(v);
         }
+    }
+
+    /** Where {@link #reset} goes: the plot's home view, or {@code null} when nothing is plotted. */
+    synchronized View homeView() {
+        return entry == null ? null : home(entry.graph());
+    }
+
+    /**
+     * Show {@code v} on the way somewhere: drawn at once with the samples there are, and none asked for, since the next
+     * frame moves on. {@link #land} ends the way, sampling as any move does.
+     */
+    void glide(View v) {
+        synchronized (this) {
+            view = settle(v);
+            draw();
+        }
+    }
+
+    /** End a glide at {@code v}: moved there, and sampled for it. */
+    void land(View v) {
         move(v);
     }
 

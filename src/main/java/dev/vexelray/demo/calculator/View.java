@@ -22,6 +22,15 @@ record View(double xLo, double xHi, double yLo, double yHi) {
         }
     }
 
+    /**
+     * The view {@code t} of the way from this one to {@code to}, each edge moved alike: what a glide shows on each
+     * frame, from {@code t = 0} here to {@code t = 1} there.
+     */
+    View toward(View to, double t) {
+        return new View(xLo + (to.xLo - xLo) * t, xHi + (to.xHi - xHi) * t,
+                yLo + (to.yLo - yLo) * t, yHi + (to.yHi - yHi) * t);
+    }
+
     double width() {
         return xHi - xLo;
     }
