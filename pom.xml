@@ -69,6 +69,11 @@
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-shell</artifactId>
         </dependency>
+        <!-- The coordinator the wiring builds the ExplorerTools flows with (runtime flows plan F3). -->
+        <dependency>
+            <groupId>dev.vexelray.runtime</groupId>
+            <artifactId>vexelray-runtime-flow</artifactId>
+        </dependency>
         <!-- The automation sockets, remote control and diagnostics, as a framework component: in every build, the
              release one too, off until the launch or the title bar's plug switches one on, and the plug's lamps
              showing what is open and what is or was connected. -->

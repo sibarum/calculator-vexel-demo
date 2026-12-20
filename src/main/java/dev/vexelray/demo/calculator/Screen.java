@@ -139,11 +139,10 @@ final class Screen {
         }
     }
 
+    /** A press of a tape line's explore button, made at run time; the explorer's tools are {@link ExplorerTools}' flows. */
     @Subscribe
     public void pressed(Button.Pressed m) {
-        if (!ui.pressed(m.button())) {
-            explorer.pressed(m.button());
-        }
+        ui.pressed(m.button());
     }
 
     @Subscribe

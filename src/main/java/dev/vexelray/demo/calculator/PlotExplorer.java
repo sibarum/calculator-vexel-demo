@@ -72,6 +72,16 @@ final class PlotExplorer implements AutoCloseable {
     /** The window, as {@link Recipes} declares it. A peer, so it can be put on another screen and kept there. */
     static final NamedWindow DECLARED = NamedWindow.of("plot", "Plot explorer", 960, 680);
 
+    /**
+     * The tool buttons' addresses, {@code "<tree>.<widget>"} in the explorer's tree, {@link #DECLARED}'s name: what
+     * each of the {@link ExplorerTools} flows starts on, so nothing routes a press by address.
+     */
+    static final String ZOOM_OUT = "plot.zoomOut";
+    static final String ZOOM_IN = "plot.zoomIn";
+    static final String FIT = "plot.fit";
+    static final String RESET = "plot.reset";
+    static final String HELP = "plot.help";
+
     /** What the keyboard does, as the help button's tooltip says it. */
     static final String KEYS = """
             Drag: pan    Wheel: zoom (Shift: x only, Ctrl: y only)
@@ -114,8 +124,7 @@ final class PlotExplorer implements AutoCloseable {
     private final Window window;
     private final String key;
     private final Gui gui;
-    /** The tools and the chips by address, for the presses and toggles the {@link Screen} hears. */
-    private final Map<String, Runnable> tools = new HashMap<>();
+    /** The chips by address, for the toggles the {@link Screen} hears. */
     private final Map<String, java.util.function.Consumer<Boolean>> chips = new HashMap<>();
     private final String densityAddress;
     private volatile Sender<Act> acts;
@@ -176,16 +185,12 @@ final class PlotExplorer implements AutoCloseable {
                 .width(Length.grow(1f)).font(Type.MONO).textSize(Type.HEADING)
                 .textColor(gui.theme().color(Role.INK));
 
-        IconButton zoomOut = tool(Icon.ZOOM_OUT, "Zoom out", "Zoom out (-)", Landmarks.EXPLORER_ZOOM_OUT,
-                () -> zoom(1 / ZOOM_STEP));
-        IconButton zoomIn = tool(Icon.ZOOM_IN, "Zoom in", "Zoom in (+)", Landmarks.EXPLORER_ZOOM_IN,
-                () -> zoom(ZOOM_STEP));
-        IconButton fit = tool(Icon.SCALE, "Fit y", "Fit y to the curve on show (F)", Landmarks.EXPLORER_FIT,
-                this::fitY);
+        IconButton zoomOut = tool(Icon.ZOOM_OUT, "Zoom out", "Zoom out (-)", Landmarks.EXPLORER_ZOOM_OUT, ZOOM_OUT);
+        IconButton zoomIn = tool(Icon.ZOOM_IN, "Zoom in", "Zoom in (+)", Landmarks.EXPLORER_ZOOM_IN, ZOOM_IN);
+        IconButton fit = tool(Icon.SCALE, "Fit y", "Fit y to the curve on show (F)", Landmarks.EXPLORER_FIT, FIT);
         IconButton home = tool(Icon.HOME, "Reset the view", "Reset the view (Home, or double-click)",
-                Landmarks.EXPLORER_RESET, this::reset);
-        IconButton help = tool(Icon.QUESTION, "Mouse and keys", KEYS, Landmarks.EXPLORER_HELP,
-                () -> gui.focus(canvas()));
+                Landmarks.EXPLORER_RESET, RESET);
+        IconButton help = tool(Icon.QUESTION, "Mouse and keys", KEYS, Landmarks.EXPLORER_HELP, HELP);
 
         Node top = gui.row().width(Length.FILL).height(Length.AUTO).gap(Type.TIGHT).alignItems(AlignItems.CENTER)
                 .padding(Type.WIDE, Type.EDGE)
@@ -286,12 +291,19 @@ final class PlotExplorer implements AutoCloseable {
         }
     }
 
-    /** A button's press, heard by the {@link Screen}: whether it was one of this window's tools. */
-    boolean pressed(String button) {
-        Runnable r = tools.get(button);
-        if (r == null) return false;
-        r.run();
-        return true;
+    /** The zoom-out tool: zoomed out about the middle. Told by {@link ExplorerTools}. */
+    void zoomOut() {
+        zoom(1 / ZOOM_STEP);
+    }
+
+    /** The zoom-in tool. Told by {@link ExplorerTools}. */
+    void zoomIn() {
+        zoom(ZOOM_STEP);
+    }
+
+    /** The help tool: the canvas focused, so its keys work and its tooltip says them. Told by {@link ExplorerTools}. */
+    void help() {
+        gui.focus(canvas());
     }
 
     /** A chip toggled, heard by the {@link Screen}: whether it was one of this window's. */
@@ -830,9 +842,13 @@ final class PlotExplorer implements AutoCloseable {
         return canvas;
     }
 
-    private IconButton tool(Icon icon, String name, String tip, String landmark, Runnable action) {
-        IconButton b = new IconButton(gui, icon, name).tip(tip);
-        tools.put(b.address(), action);
+    /** A tool button answering to {@code address}, whose press a flow of {@link ExplorerTools} starts on. */
+    private IconButton tool(Icon icon, String name, String tip, String landmark, String address) {
+        IconButton b = new IconButton(gui, icon, name).name(address.substring(address.indexOf('.') + 1)).tip(tip);
+        if (!b.address().equals(address)) {
+            throw new IllegalStateException("the tool '" + name + "' answers to " + b.address() + ", and its flow"
+                    + " starts on " + address + ": the explorer's tree is named as DECLARED is");
+        }
         gui.landmark(landmark, b.node());
         return b;
     }
