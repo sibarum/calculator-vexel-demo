@@ -62,6 +62,12 @@ class FlowsTest {
         return wiring.model().doc();
     }
 
+    /** Every address a flow starts on is a widget's: misspelt, it would be a control that silently does nothing. */
+    @Test
+    void everyFlowStartsOnAWidget() {
+        assertEquals(List.of(), VexelApplication.frames(shell).unanswered());
+    }
+
     /** The job lane keeps no order, so this holds only while the flow does: x + 1 reads the x defined just before it. */
     @Test
     void linesEnteredAtOnceAreEvaluatedInOrder() throws InterruptedException {

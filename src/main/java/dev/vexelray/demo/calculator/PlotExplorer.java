@@ -207,7 +207,6 @@ final class PlotExplorer implements AutoCloseable {
         Segment<Density> samples = new Segment<Density>(gui).name(named(DENSITY)).undoable(false);
         for (Density d : Density.values()) samples.option(d.label, d);
         samples.show(Density.NORMAL);
-        answersTo(samples.address(), DENSITY);
         gui.landmark(Landmarks.EXPLORER_DENSITY, samples.node());
 
         Node options = gui.row().width(Length.FILL).height(Length.AUTO).gap(Type.GAP).alignItems(AlignItems.CENTER)
@@ -874,7 +873,6 @@ final class PlotExplorer implements AutoCloseable {
     /** A tool button answering to {@code address}, whose press a flow of {@link ExplorerTools} starts on. */
     private IconButton tool(Icon icon, String name, String tip, String landmark, String address) {
         IconButton b = new IconButton(gui, icon, name).name(named(address)).tip(tip);
-        answersTo(b.address(), address);
         gui.landmark(landmark, b.node());
         return b;
     }
@@ -884,16 +882,8 @@ final class PlotExplorer implements AutoCloseable {
         return address.substring(address.indexOf('.') + 1);
     }
 
-    private static void answersTo(String answers, String address) {
-        if (!answers.equals(address)) {
-            throw new IllegalStateException("a control answers to " + answers + ", and its flow starts on " + address
-                    + ": the explorer's tree is named as DECLARED is");
-        }
-    }
-
     private Button chip(String label, boolean on, String landmark, String address) {
         Button b = new Button(gui, label).name(named(address)).kind(Button.Kind.SECONDARY).toggle(true).undoable(false).show(on);
-        answersTo(b.address(), address);
         gui.landmark(landmark, b.node());
         return b;
     }
