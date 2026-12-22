@@ -23,6 +23,7 @@ import dev.vexelray.gui.core.style.Role;
 import dev.vexelray.gui.draw.Picture;
 import dev.vexelray.gui.draw.Sketch;
 import dev.vexelray.gui.icons.Icon;
+import dev.vexelray.framework.core.WindowClosed;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.Segment;
@@ -33,9 +34,7 @@ import sibarum.tactroller.api.Modifier;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -82,6 +81,13 @@ final class PlotExplorer implements AutoCloseable {
     static final String RESET = "plot.reset";
     static final String HELP = "plot.help";
 
+    /** The chips' addresses and the density's, as the tools' are. */
+    static final String GRID = "plot.grid";
+    static final String POINTS = "plot.points";
+    static final String PLACES = "plot.places";
+    static final String EQUAL = "plot.equal";
+    static final String DENSITY = "plot.density";
+
     /** What the keyboard does, as the help button's tooltip says it. */
     static final String KEYS = """
             Drag: pan    Wheel: zoom (Shift: x only, Ctrl: y only)
@@ -124,9 +130,6 @@ final class PlotExplorer implements AutoCloseable {
     private final Window window;
     private final String key;
     private final Gui gui;
-    /** The chips by address, for the toggles the {@link Screen} hears. */
-    private final Map<String, java.util.function.Consumer<Boolean>> chips = new HashMap<>();
-    private final String densityAddress;
     private volatile Sender<Act> acts;
     private boolean menuDeclared;
     private boolean menuPinned;
@@ -196,17 +199,15 @@ final class PlotExplorer implements AutoCloseable {
                 .padding(Type.WIDE, Type.EDGE)
                 .children(heading, zoomOut.node(), zoomIn.node(), fit.node(), home.node(), help.node());
 
-        grid = chip("Grid", true, Landmarks.EXPLORER_GRID, on -> restyle(s -> new Chart.Style(on, s.points(), s.places())));
-        points = chip("Points", false, Landmarks.EXPLORER_POINTS,
-                on -> restyle(s -> new Chart.Style(s.grid(), on, s.places())));
-        places = chip("Places", true, Landmarks.EXPLORER_PLACES,
-                on -> restyle(s -> new Chart.Style(s.grid(), s.points(), on)));
-        equal = chip("Equal axes", false, Landmarks.EXPLORER_EQUAL, this::equalAxes);
+        grid = chip("Grid", true, Landmarks.EXPLORER_GRID, GRID);
+        points = chip("Points", false, Landmarks.EXPLORER_POINTS, POINTS);
+        places = chip("Places", true, Landmarks.EXPLORER_PLACES, PLACES);
+        equal = chip("Equal axes", false, Landmarks.EXPLORER_EQUAL, EQUAL);
 
-        Segment<Density> samples = new Segment<Density>(gui).undoable(false);
+        Segment<Density> samples = new Segment<Density>(gui).name(named(DENSITY)).undoable(false);
         for (Density d : Density.values()) samples.option(d.label, d);
         samples.show(Density.NORMAL);
-        this.densityAddress = samples.address();
+        answersTo(samples.address(), DENSITY);
         gui.landmark(Landmarks.EXPLORER_DENSITY, samples.node());
 
         Node options = gui.row().width(Length.FILL).height(Length.AUTO).gap(Type.GAP).alignItems(AlignItems.CENTER)
@@ -306,19 +307,17 @@ final class PlotExplorer implements AutoCloseable {
         gui.focus(canvas());
     }
 
-    /** A chip toggled, heard by the {@link Screen}: whether it was one of this window's. */
-    boolean toggled(String button, boolean on) {
-        java.util.function.Consumer<Boolean> c = chips.get(button);
-        if (c == null) return false;
-        c.accept(on);
-        return true;
+    /** The Grid chip. Told by {@link ExplorerTools}, as the three after it are. */
+    void grid(boolean on) {
+        restyle(s -> new Chart.Style(on, s.points(), s.places()));
     }
 
-    /** The density control moved, heard by the {@link Screen}. */
-    boolean segment(String segment, Object value) {
-        if (!segment.equals(densityAddress) || !(value instanceof Density d)) return false;
-        density(d);
-        return true;
+    void points(boolean on) {
+        restyle(s -> new Chart.Style(s.grid(), on, s.places()));
+    }
+
+    void places(boolean on) {
+        restyle(s -> new Chart.Style(s.grid(), s.points(), on));
     }
 
     /** Shift and Control as now held in this window, for the wheel. */
@@ -327,8 +326,11 @@ final class PlotExplorer implements AutoCloseable {
         heldControl = control;
     }
 
-    /** The window was closed: samples nobody can see are not worth the engine's time. */
-    void closed() {
+    /** A window was closed: if it is this one, samples nobody can see are not worth the engine's time. */
+    void closed(WindowClosed m) {
+        if (!m.window().equals(key)) {
+            return;
+        }
         generation.incrementAndGet();
     }
 
@@ -371,6 +373,16 @@ final class PlotExplorer implements AutoCloseable {
 
     synchronized Doc.Entry entry() {
         return entry;
+    }
+
+    /** What is drawn besides the curve, for a test. */
+    synchronized Chart.Style style() {
+        return style;
+    }
+
+    /** How closely the curve is sampled, for a test. */
+    synchronized Density density() {
+        return density;
     }
 
     /** The samples on show. Empty before anything has been popped out. */
@@ -472,7 +484,7 @@ final class PlotExplorer implements AutoCloseable {
         move(v);
     }
 
-    private void equalAxes(boolean on) {
+    void equalAxes(boolean on) {
         View v;
         synchronized (this) {
             equalAxes = on;
@@ -490,7 +502,7 @@ final class PlotExplorer implements AutoCloseable {
         gui.focus(canvas);
     }
 
-    private void density(Density d) {
+    void density(Density d) {
         synchronized (this) {
             density = d;
         }
@@ -829,11 +841,9 @@ final class PlotExplorer implements AutoCloseable {
         }
     }
 
-    /** Act as a click on a chip would, so the chip, the picture and the handler agree. */
+    /** Act as a click on a chip would: setting it says so on the bus, which starts the chip's flow. */
     private void toggle(Button chip) {
-        boolean on = !chip.pressed();
-        chip.pressed(on);
-        toggled(chip.address(), on);
+        chip.pressed(!chip.pressed());
     }
 
     /**
@@ -863,18 +873,27 @@ final class PlotExplorer implements AutoCloseable {
 
     /** A tool button answering to {@code address}, whose press a flow of {@link ExplorerTools} starts on. */
     private IconButton tool(Icon icon, String name, String tip, String landmark, String address) {
-        IconButton b = new IconButton(gui, icon, name).name(address.substring(address.indexOf('.') + 1)).tip(tip);
-        if (!b.address().equals(address)) {
-            throw new IllegalStateException("the tool '" + name + "' answers to " + b.address() + ", and its flow"
-                    + " starts on " + address + ": the explorer's tree is named as DECLARED is");
-        }
+        IconButton b = new IconButton(gui, icon, name).name(named(address)).tip(tip);
+        answersTo(b.address(), address);
         gui.landmark(landmark, b.node());
         return b;
     }
 
-    private Button chip(String label, boolean on, String landmark, java.util.function.Consumer<Boolean> action) {
-        Button b = new Button(gui, label).kind(Button.Kind.SECONDARY).toggle(true).undoable(false).show(on);
-        chips.put(b.address(), action);
+    /** {@code address} without its tree: what the widget is named. */
+    private static String named(String address) {
+        return address.substring(address.indexOf('.') + 1);
+    }
+
+    private static void answersTo(String answers, String address) {
+        if (!answers.equals(address)) {
+            throw new IllegalStateException("a control answers to " + answers + ", and its flow starts on " + address
+                    + ": the explorer's tree is named as DECLARED is");
+        }
+    }
+
+    private Button chip(String label, boolean on, String landmark, String address) {
+        Button b = new Button(gui, label).name(named(address)).kind(Button.Kind.SECONDARY).toggle(true).undoable(false).show(on);
+        answersTo(b.address(), address);
         gui.landmark(landmark, b.node());
         return b;
     }

@@ -2,46 +2,30 @@ package dev.vexelray.demo.calculator;
 
 import dev.vexelray.demo.calculator.Messages.Act;
 import dev.vexelray.demo.calculator.Messages.Action;
-import dev.vexelray.demo.calculator.Messages.Enter;
 import dev.vexelray.demo.calculator.Messages.Entered;
-import dev.vexelray.demo.calculator.Messages.ModeSet;
-import dev.vexelray.demo.calculator.Messages.SetMode;
 import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.CloseRequested;
 import dev.vexelray.framework.core.Modifiers;
-import dev.vexelray.framework.core.WindowClosed;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.keymap.Keymap;
-import dev.vexelray.gui.widget.Button;
-import dev.vexelray.gui.widget.Segment;
-import dev.vexelray.gui.widget.Select;
-import dev.vexelray.gui.widget.TextField;
 import sibarum.atchung.Sender;
 import sibarum.tactroller.api.Key;
 import sibarum.tactroller.api.Modifier;
 
 /**
- * The view: what the person did, heard as messages in the frame, and handed to the part of the tree it concerns. A
- * {@code @View}, so it runs on the GUI thread, in each frame's widget tick (vexelray-framework's
- * {@code docs/threading.md}, T7.4).
+ * The view: what the main window does when a flow tells it to. A {@code @View}, so it runs on the GUI thread, in each
+ * frame's widget tick (vexelray-framework's {@code docs/threading.md}, T7.4).
  *
- * <h2>Why there is one</h2>
+ * <p><b>It hears no widget.</b> What a press, a line, a chip or a chord does is a flow, in {@link Calculating},
+ * {@link ScreenFlows} and {@link ExplorerTools}: each starts on its widget by its address, so nothing here asks which
+ * widget a message is about. What it does hear is {@link Modifiers}, which is no interaction but a state it shows: the
+ * numbers on the tape while Ctrl is held.
  *
- * <p>Since 0.2 a widget says what happened to it on a topic rather than calling code it was handed (T7.2): a button's
- * press is {@code Button.PRESSED}, the entry's Enter is {@code TextField.SUBMITTED}, a drop-down's choice is
- * {@code Select.COMMITTED}. And a chord, a claim or a menu item names the message it sends, through a {@link Sender}
- * only the container hands out (T7.5). So the {@link Ui}, the {@link SettingsWindow} and the {@link PlotExplorer} still
- * build and draw their trees, and this is where their messages come in: each handler asks which of them a message is
- * about, by the widget's address, and calls it.
- *
- * <h2>Slow work is a job</h2>
- *
- * <p>A line is evaluated by {@link Evaluate}, and a mode changed by {@link ChangeMode}, on the job lane: cott-engine at
- * deep limits can take far longer than a frame. When either answers, the {@link Model}'s new document is drawn into
- * both windows here, so every widget write happens on the GUI thread.
+ * <p>It declares the chords, since a chord names the message it sends through a {@link Sender} only the container
+ * hands out (T7.5). It keeps the window commands' sender, for the windows it shows when told.
  */
 @dev.vexelray.runtime.api.View
 final class Screen {
@@ -51,26 +35,20 @@ final class Screen {
     private final Ui ui;
     private final SettingsWindow settings;
     private final PlotExplorer explorer;
-    private final Sender<Enter> enter;
-    private final Sender<SetMode> modes;
+    private final Sender<WindowCommand> windows;
 
     Screen(Gui gui, Keymap keys, Model model, Ui ui, SettingsWindow settings, PlotExplorer explorer,
-           Sender<Enter> enter, Sender<SetMode> modes, Sender<Act> acts, Sender<WindowCommand> windows) {
+           Sender<Act> acts, Sender<WindowCommand> windows) {
         this.gui = gui;
         this.model = model;
         this.ui = ui;
         this.settings = settings;
         this.explorer = explorer;
-        this.enter = enter;
-        this.modes = modes;
+        this.windows = windows;
 
         ui.declare(acts);
         explorer.declare(acts);
-        ui.onSettings(() -> windows.send(WindowCommand.show(settings.key())));
-        ui.onExplore(line -> {
-            explorer.open(line);
-            windows.send(WindowCommand.show(explorer.key()));
-        });
+        ui.onExplore(this::explore);
 
         keys.action("window.settings", "Settings", Shortcut.of(Key.COMMA, Modifier.CONTROL))
                 .sends(windows, WindowCommand.show(settings.key()));
@@ -108,65 +86,39 @@ final class Screen {
         }
     }
 
-    // ------------------------------------------------------------------ what the jobs answer
+    // ------------------------------------------------------------------ what the flows tell it
 
     /** A line was evaluated: draw the document it left, and clear the entry if the line was taken. */
-    @Subscribe
-    public void entered(Entered m) {
+    void entered(Entered m) {
         showDoc();
         if (m.taken()) {
             ui.taken();
         }
     }
 
-    @Subscribe
-    public void modeSet(ModeSet m) {
-        showDoc();
-    }
-
-    private void showDoc() {
+    /** The document as it is now, in both windows. */
+    void showDoc() {
         Doc doc = model.doc();
         ui.show(doc);
         settings.show(doc);
     }
 
-    // ------------------------------------------------------------------ what the widgets say
-
-    @Subscribe
-    public void submitted(TextField.Submitted m) {
-        if (m.field().equals(ui.entryAddress()) && !m.text().isBlank()) {
-            enter.send(new Enter(m.text()));
-        }
+    void openSettings() {
+        windows.send(WindowCommand.show(settings.key()));
     }
 
-    /** A press of a tape line's explore button, made at run time; the explorer's tools are {@link ExplorerTools}' flows. */
-    @Subscribe
-    public void pressed(Button.Pressed m) {
-        ui.pressed(m.button());
+    /** Pop the {@code line}th line of the tape out, from 0. */
+    void explore(int line) {
+        explore(model.doc().tape().get(line));
     }
 
-    @Subscribe
-    public void toggled(Button.Toggled m) {
-        explorer.toggled(m.button(), m.pressed());
+    private void explore(Doc.Entry line) {
+        explorer.open(line);
+        windows.send(WindowCommand.show(explorer.key()));
     }
 
-    @Subscribe
-    public void segment(Segment.Changed m) {
-        explorer.segment(m.segment(), m.value());
-    }
-
-    @Subscribe
-    public void committed(Select.Committed m) {
-        SetMode wanted = settings.chosen(m);
-        if (wanted != null) {
-            modes.send(wanted);
-        }
-    }
-
-    // ------------------------------------------------------------------ what the person asked by chord or menu
-
-    @Subscribe
-    public void act(Act act) {
+    /** Something asked for by chord or menu. */
+    void act(Act act) {
         switch (act.action()) {
             case ZOOM_IN -> treeOf(act.window()).zoomIn();
             case ZOOM_OUT -> treeOf(act.window()).zoomOut();
@@ -191,13 +143,6 @@ final class Screen {
             ui.reuse().held(m.control(), m.shift());
         } else if (m.window().equals(explorer.key())) {
             explorer.held(m.shift(), m.control());
-        }
-    }
-
-    @Subscribe
-    public void closed(WindowClosed m) {
-        if (m.window().equals(explorer.key())) {
-            explorer.closed();
         }
     }
 }

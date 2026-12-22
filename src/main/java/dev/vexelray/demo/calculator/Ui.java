@@ -4,16 +4,11 @@ import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
-import dev.vexelray.gui.core.layout.LayoutEnums.Justify;
 import dev.vexelray.gui.core.layout.LayoutEnums.ScrollLock;
-import dev.vexelray.gui.core.input.ClaimScope;
-import dev.vexelray.gui.core.input.CursorShape;
-import dev.vexelray.gui.core.input.InteractionState;
-import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.style.Role;
 import dev.vexelray.gui.icons.Icon;
-import dev.vexelray.gui.icons.IconView;
+import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TitleBar;
 import dev.vexelray.gui.widget.Tooltip;
@@ -25,14 +20,8 @@ import dev.vexelray.gui.typeset.Recipes;
 import dev.vexelray.gui.typeset.Typeset;
 import dev.vexelray.gui.typeset.TypesetBlock;
 import dev.vexelray.demo.calculator.Messages.Act;
-import dev.vexelray.demo.calculator.Messages.Action;
-import dev.vexelray.framework.core.CloseRequested;
-import dev.vexelray.gui.core.NodeEvent;
 import sibarum.atchung.Sender;
-import sibarum.tactroller.api.Key;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -46,20 +35,21 @@ import java.util.function.Consumer;
  */
 final class Ui {
 
+    /** What the flows' addresses name in this tree: the entry, the gear, and each plot's button, by its line from 0. */
+    static final String ENTRY = "entry";
+    static final String GEAR = "settings";
+    static final String EXPLORE = "explore.";
+
     /** The settings gear's side: about the entry's height, so the row does not grow for it. */
-    private static final Length GEAR = Length.rem(1.75f);
+    private static final Length GEAR_SIDE = Length.rem(1.75f);
 
     private final Gui gui;
     private final Node tape;
     private final Node error;
     private final Tooltip tips;
-    private volatile Runnable settings = () -> { };
     private volatile Consumer<Doc.Entry> explore = e -> { };
-    /** Each pop-out button's address, and the line it pops out. */
-    private final Map<String, Doc.Entry> explores = new ConcurrentHashMap<>();
     private final Reuse reuse;
     private final TextField entry;
-    private final Node gear;
     private int shown;
 
     // The math typesetter a tape answer is written in, or null where the atlas it measures with is missing; then the
@@ -85,7 +75,7 @@ final class Ui {
                 .textColor(gui.theme().color(Role.DANGER));
         gui.landmark(Landmarks.ERROR, error);
 
-        TextField entry = new TextField(gui);
+        TextField entry = new TextField(gui).name(ENTRY);
         entry.node().width(Length.grow(1f)).font(Type.MONO).textSize(Type.LABEL);
         gui.landmark(Landmarks.ENTRY, entry.node());
 
@@ -93,7 +83,8 @@ final class Ui {
         reuse = new Reuse(gui, model, entry, tips);
         this.entry = entry;
 
-        gear = gear();
+        Node gear = new IconButton(gui, Icon.SETTINGS, "Settings").name(GEAR)
+                .size(GEAR_SIDE, Length.rem(1f)).tip("Settings (Ctrl+,)").node();
         gui.landmark(Landmarks.SETTINGS, gear);
 
         Node bottom = gui.column()
@@ -114,19 +105,11 @@ final class Ui {
     }
 
     /**
-     * The chords this tree claims, declared once the {@link Screen} hands over what they send: Enter and Space on the
-     * focused gear, and {@link Reuse}'s keys in the entry.
+     * The chords this tree claims, declared once the {@link Screen} hands over what they send: {@link Reuse}'s keys in
+     * the entry.
      */
     void declare(Sender<Act> acts) {
-        Act settings = new Act(Action.SETTINGS, CloseRequested.MAIN);
-        gui.claim(gear, Shortcut.of(Key.ENTER), ClaimScope.FOCUSED, acts, settings);
-        gui.claim(gear, Shortcut.of(Key.SPACE), ClaimScope.FOCUSED, acts, settings);
         reuse.declare(acts);
-    }
-
-    /** The entry's address, which its {@code Submitted} carries. */
-    String entryAddress() {
-        return entry.address();
     }
 
     /**
@@ -143,18 +126,9 @@ final class Ui {
         return reuse;
     }
 
-    /** A button press heard by the {@link Screen}: whether it was one of this tree's pop-out buttons. */
-    boolean pressed(String button) {
-        Doc.Entry e = explores.get(button);
-        if (e == null) return false;
-        explore.accept(e);
-        return true;
-    }
-
     /** A chord's {@link Act}, if it is this tree's. */
     void act(Act act) {
         switch (act.action()) {
-            case SETTINGS -> openSettings();
             case OLDER, NEWER, INSERT_VALUE, INSERT_TYPED -> reuse.act(act);
             default -> { }
         }
@@ -182,9 +156,8 @@ final class Ui {
         }
         reuse.row(node, input, e.input(), value, value == null ? null : e.answer().substring(2));
         if (e.graph() != null) {
-            Plot plot = new Plot(gui, e.graph(), () -> explore.accept(e));
+            Plot plot = new Plot(gui, e.graph(), EXPLORE + index, () -> explore.accept(e));
             gui.landmark(Landmarks.explore(index + 1), plot.exploreButton());
-            explores.put(plot.exploreAddress(), e);
             node.append(plot.node().padding(Length.ZERO, Type.WASH));
         }
         if (!e.readings().isEmpty()) {
@@ -235,46 +208,10 @@ final class Ui {
     }
 
     /**
-     * What the gear does. Handed in rather than built here because the settings window is a window, and the
-     * tree exists a phase before there are any; until then the gear does nothing, which no user can see.
-     */
-    void onSettings(Runnable action) {
-        settings = action == null ? () -> { } : action;
-    }
-
-    /**
-     * What popping a plot out does, handed the line it is on: the plot explorer, which is a window, so it is handed in
-     * for the reason {@link #onSettings} gives.
+     * What a double-click on a plot does, handed the line it is on: pops it out, as the button under it does through
+     * {@link ScreenFlows#exploring}. Handed in, since a node's own double-click is no message a flow could start on.
      */
     void onExplore(Consumer<Doc.Entry> action) {
         explore = action == null ? e -> { } : action;
-    }
-
-    private void openSettings() {
-        settings.run();
-    }
-
-    /**
-     * The settings button: the suite's gear ({@link Icon#SETTINGS}), in the dim ink. Square and as tall as the
-     * entry's line, hover-shaded like the title bar's buttons, and a button to the keyboard too — it takes focus,
-     * and Enter or Space presses it. Ctrl+, presses it from anywhere.
-     */
-    private Node gear() {
-        Node mark = IconView.of(gui, Icon.SETTINGS).size(Length.rem(1f)).tint(Role.DIM).node().hitInert(true);
-        Node b = gui.row()
-                .size(GEAR, GEAR)
-                .corner(Type.CORNER)
-                .background(gui.theme().color(Role.NONE))
-                .justify(Justify.CENTER)
-                .alignItems(AlignItems.CENTER)
-                .scroll(false, false)
-                .children(mark);
-        gui.hear(b, NodeEvent.CLICK, click -> openSettings());
-        gui.hear(b, NodeEvent.STATE, state -> b.background(
-                gui.theme().color(state == InteractionState.NORMAL ? Role.NONE : Role.RAISED)));
-        gui.focusable(b, true);
-        gui.cursor(b, CursorShape.POINTER);
-        tips.attach(b, "Settings (Ctrl+,)");
-        return b;
     }
 }

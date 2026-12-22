@@ -6,11 +6,11 @@ import sibarum.cott.calculator.Modeset;
 /**
  * Every message this application's parts send each other, each record beside its topic.
  *
- * <p>Two directions. The {@link Screen} asks {@link Evaluate}, on the job lane, to enter a line or change a mode, because
- * an evaluation can take as long as the limits allow and the view's time is the frame's; the job answers, and the
- * screen draws the {@link Model}'s new document. And a chord, a claim or a menu item says what the person asked for
- * as an {@link Act}, which the screen hears in the frame and carries out, since since 0.2 a declared chord sends a
- * message rather than running code (vexelray-framework's {@code docs/threading.md}, T7.5).
+ * <p>Two kinds. What the job lane is asked and answers, {@link Evaluate}'s and {@link ChangeMode}'s, which the
+ * {@link Calculating} flow sends and takes. And what the person asked for by a chord, a claim or a menu item, an
+ * {@link Act}, since a declared chord sends a message rather than running code (vexelray-framework's
+ * {@code docs/threading.md}, T7.5); it starts {@link ScreenFlows#acting}. What a widget says is the widget's own
+ * message, and a flow starts on it.
  */
 final class Messages {
 
@@ -54,8 +54,6 @@ final class Messages {
         OLDER, NEWER,
         /** Ctrl+number and Ctrl+Shift+number in the entry. */
         INSERT_VALUE, INSERT_TYPED,
-        /** The gear, pressed from the keyboard. */
-        SETTINGS,
         /** A window's own zoom. */
         ZOOM_IN, ZOOM_OUT, ZOOM_RESET,
         /** The plot explorer's context menu. */

@@ -52,8 +52,11 @@ final class Plot {
     private float lineEm = LINE_EM;
     private int fits = Integer.MAX_VALUE;
 
-    /** @param explore what a double-click on the plot does: pops it out, as the button's press does through the {@link Screen} */
-    Plot(Gui gui, Graph graph, Runnable explore) {
+    /**
+     * @param name    what the pop-out button is called in the tree, which its press carries: a flow starts on it
+     * @param explore what a double-click on the plot does: pops it out, as the button's press does
+     */
+    Plot(Gui gui, Graph graph, String name, Runnable explore) {
         this.gui = gui;
         this.graph = graph;
         double[] range = Chart.range(graph);
@@ -71,7 +74,7 @@ final class Plot {
         line = gui.box().width(Length.grow(1f)).height(Length.em(LINE_EM)).textSize(Type.SMALL).clip(true)
                 .children(readout);
         shown = idle;
-        this.explore = new IconButton(gui, Icon.POP_OUT, "Open in the plot explorer")
+        this.explore = new IconButton(gui, Icon.POP_OUT, "Open in the plot explorer").name(name)
                 .size(Length.rem(1.25f), Length.rem(0.875f))
                 .tip("Open in the plot explorer (or double-click the plot)");
         node = gui.column().width(Length.FILL).height(Length.AUTO).gap(Type.TIGHT).children(figure,
@@ -107,11 +110,6 @@ final class Plot {
     /** The pop-out button, for a landmark. */
     Node exploreButton() {
         return explore.node();
-    }
-
-    /** The pop-out button's address, which its press carries on {@code Button.PRESSED}. */
-    String exploreAddress() {
-        return explore.address();
     }
 
     // ---- the pointer ----

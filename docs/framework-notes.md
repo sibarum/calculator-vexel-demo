@@ -164,3 +164,12 @@ rebind them. A view is handed one `Keymap`, the main window's. The settings wind
 own trees and zoom separately, so their Ctrl+= / Ctrl+- / Ctrl+0 are `gui.claim` calls over each root with
 `ClaimScope.VISIBLE`. They work, but no key button lists them and they can't be rebound. A `Keymap` per declared
 window, or `@View(window = ...)` being handed that window's, would close this.
+
+## FN-11 · A node's own event can't start a flow 🔬
+
+A plot on the tape opens in the explorer two ways: the button under it, and a double-click on the plot. The button is a
+flow (`ScreenFlows.exploring`), since `Button.Pressed` is a message with an address. The double-click is
+`gui.hear(node, NodeEvent.DOUBLE_CLICK, ...)`, which runs code and publishes nothing, so it still reaches `Screen`
+through a callback handed to `Ui` (`onExplore`), and the Inspector shows no interaction for it. The explorer's keys, drags and
+wheel are heard the same way. It costs one callback here, and an interaction written twice. A named node whose event
+is published with its address, as a widget's is, would let one flow start on either.

@@ -1,6 +1,5 @@
 package dev.vexelray.demo.calculator;
 
-import dev.vexelray.demo.calculator.Messages.SetMode;
 import dev.vexelray.framework.shell.NamedWindow;
 import dev.vexelray.framework.shell.Window;
 import dev.vexelray.gui.core.Gui;
@@ -14,6 +13,7 @@ import sibarum.cott.calculator.Mode;
 import sibarum.cott.calculator.Modeset;
 
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -40,6 +40,9 @@ final class SettingsWindow implements AutoCloseable {
     /** The window, as {@link Recipes} declares it: its name is where its placement is remembered. */
     static final NamedWindow DECLARED = NamedWindow.of("settings", "Settings", 500, 640).satellite();
 
+    /** What each drop-down is called in this tree, its modeset after: the flow that changes a mode starts on them all. */
+    static final String MODE = "mode.";
+
     private final Gui gui;
     private final String key;
     private final Map<Modeset, Select<Mode>> selects = new EnumMap<>(Modeset.class);
@@ -62,7 +65,8 @@ final class SettingsWindow implements AutoCloseable {
                         + "the tape keep the answers they were given, and definitions are kept across every change."));
 
         for (Modeset modeset : Modeset.values()) {
-            Select<Mode> select = new Select<Mode>(gui, SettingsWindow::label).options(modeset.modes());
+            Select<Mode> select = new Select<Mode>(gui, SettingsWindow::label)
+                    .name(MODE + modeset.name().toLowerCase(Locale.ROOT)).options(modeset.modes());
             gui.landmark(Landmarks.setting(modeset), select.node());
             selects.put(modeset, select);
 
@@ -90,21 +94,6 @@ final class SettingsWindow implements AutoCloseable {
 
     Gui gui() {
         return gui;
-    }
-
-    /**
-     * What a drop-down's commit asks for, or null when {@code m} is not one of this window's or chose nothing. Back
-     * to the main window's entry is the user's move, not this one's: several settings are often changed together, so
-     * the window stays up until it is closed.
-     */
-    SetMode chosen(Select.Committed m) {
-        for (Map.Entry<Modeset, Select<Mode>> e : selects.entrySet()) {
-            if (!e.getValue().address().equals(m.select())) continue;
-            if (m.chosen().isEmpty() || !(m.chosen().iterator().next() instanceof Mode mode)) return null;
-            int index = e.getKey().modes().indexOf(mode);
-            return index < 0 ? null : new SetMode(e.getKey(), index);
-        }
-        return null;
     }
 
     /** The drop-downs' subscriptions. The tree is the framework's, and it closes it. */

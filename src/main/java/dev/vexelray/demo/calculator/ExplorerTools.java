@@ -1,6 +1,8 @@
 package dev.vexelray.demo.calculator;
 
+import dev.vexelray.framework.core.WindowClosed;
 import dev.vexelray.gui.widget.Button;
+import dev.vexelray.gui.widget.Segment;
 import dev.vexelray.runtime.api.Flow;
 import dev.vexelray.runtime.api.Flows;
 import dev.vexelray.runtime.api.Retrigger;
@@ -10,10 +12,11 @@ import sibarum.kronometer.anim.Motion;
 import sibarum.kronometer.anim.Tween;
 
 /**
- * The plot explorer's tool buttons, each a flow started by its own button's press (runtime flows plan F3): the press
+ * The plot explorer's controls, each a flow started by its own widget (runtime flows plan F3): the press
  * is told to the {@link PlotExplorer} on the GUI thread, in the widget tick, as a view's mail is. Nothing routes a press
  * by address. A press is independent of the last, so runs are too ({@link Retrigger#MANY}). Reset is the exception: it
- * plays a glide on the timeline (flows plan F4), and drops a press while it glides.
+ * plays a glide on the timeline (flows plan F4), and drops a press while it glides. A chip or the density is a state,
+ * so only its latest value matters, and a change cuts the run of the one before ({@link Retrigger#RESTART}).
  */
 @Flows
 final class ExplorerTools {
@@ -53,6 +56,71 @@ final class ExplorerTools {
         return Flow.on(Button.Pressed.class, PlotExplorer.HELP)
                 .then(Button.Pressed.class, Flow.tell(PlotExplorer.class, ExplorerTools::help))
                 .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>A chip</b>: what is drawn besides the curve, or whether a unit is as long up as across. */
+    static Flow gridding() {
+        return Flow.on(Button.Toggled.class, PlotExplorer.GRID)
+                .then(Button.Toggled.class, Flow.tell(PlotExplorer.class, ExplorerTools::grid))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    static Flow pointing() {
+        return Flow.on(Button.Toggled.class, PlotExplorer.POINTS)
+                .then(Button.Toggled.class, Flow.tell(PlotExplorer.class, ExplorerTools::points))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    static Flow placing() {
+        return Flow.on(Button.Toggled.class, PlotExplorer.PLACES)
+                .then(Button.Toggled.class, Flow.tell(PlotExplorer.class, ExplorerTools::places))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    static Flow equalizing() {
+        return Flow.on(Button.Toggled.class, PlotExplorer.EQUAL)
+                .then(Button.Toggled.class, Flow.tell(PlotExplorer.class, ExplorerTools::equal))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    /** <b>The density</b>: how closely the curve is sampled. */
+    static Flow sampling() {
+        return Flow.on(Segment.Changed.class, PlotExplorer.DENSITY)
+                .then(Segment.Changed.class, Flow.tell(PlotExplorer.class, ExplorerTools::density))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    /** <b>The window closed</b>: samples being taken for it stop. */
+    static Flow closing() {
+        return Flow.on(WindowClosed.class)
+                .then(WindowClosed.class, Flow.tell(PlotExplorer.class, ExplorerTools::closed))
+                .retrigger(Retrigger.MANY);
+    }
+
+    static void grid(PlotExplorer explorer, Button.Toggled chip) {
+        explorer.grid(chip.pressed());
+    }
+
+    static void points(PlotExplorer explorer, Button.Toggled chip) {
+        explorer.points(chip.pressed());
+    }
+
+    static void places(PlotExplorer explorer, Button.Toggled chip) {
+        explorer.places(chip.pressed());
+    }
+
+    static void equal(PlotExplorer explorer, Button.Toggled chip) {
+        explorer.equalAxes(chip.pressed());
+    }
+
+    static void density(PlotExplorer explorer, Segment.Changed m) {
+        if (m.value() instanceof PlotExplorer.Density d) {
+            explorer.density(d);
+        }
+    }
+
+    static void closed(PlotExplorer explorer, WindowClosed m) {
+        explorer.closed(m);
     }
 
     static void zoomOut(PlotExplorer explorer, Button.Pressed press) {
